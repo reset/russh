@@ -1571,8 +1571,13 @@ impl Session {
 }
 
 /// FIDO algorithms: accepted for user authentication, but not host key
-/// algorithms, so not in `Preferred::key`.
-const SK_SIG_ALGS: &[Algorithm] = &[Algorithm::SkEd25519, Algorithm::SkEcdsaSha2NistP256];
+/// algorithms, so not in `Preferred::key`. ssh-key verifies
+/// `sk-ecdsa-sha2-nistp256@openssh.com` only with its `p256` feature.
+const SK_SIG_ALGS: &[Algorithm] = &[
+    Algorithm::SkEd25519,
+    #[cfg(feature = "key-ecdsa")]
+    Algorithm::SkEcdsaSha2NistP256,
+];
 
 /// `server-sig-algs`: `Preferred::key`, then the FIDO algorithms not
 /// already listed.
@@ -1592,31 +1597,28 @@ mod server_sig_algs_tests {
         let key = crate::Preferred::DEFAULT.key;
         let algs = server_sig_algs(&key);
         let n = key.len();
-        assert_eq!(algs.len(), n + 2);
         assert_eq!(
             algs[..n],
             key.iter().map(|a| a.to_string()).collect::<Vec<_>>()[..]
         );
-        assert_eq!(
-            algs[n..],
-            [
-                "sk-ssh-ed25519@openssh.com".to_string(),
-                "sk-ecdsa-sha2-nistp256@openssh.com".to_string(),
-            ]
-        );
+        let fido: &[&str] = &[
+            "sk-ssh-ed25519@openssh.com",
+            #[cfg(feature = "key-ecdsa")]
+            "sk-ecdsa-sha2-nistp256@openssh.com",
+        ];
+        assert_eq!(algs[n..], *fido);
     }
 
     #[test]
     fn fido_algorithms_already_configured_are_not_repeated() {
         let key = [Algorithm::SkEd25519, Algorithm::Ed25519];
-        assert_eq!(
-            server_sig_algs(&key),
-            [
-                "sk-ssh-ed25519@openssh.com",
-                "ssh-ed25519",
-                "sk-ecdsa-sha2-nistp256@openssh.com",
-            ]
-        );
+        let expected: &[&str] = &[
+            "sk-ssh-ed25519@openssh.com",
+            "ssh-ed25519",
+            #[cfg(feature = "key-ecdsa")]
+            "sk-ecdsa-sha2-nistp256@openssh.com",
+        ];
+        assert_eq!(server_sig_algs(&key), *expected);
     }
 }
 

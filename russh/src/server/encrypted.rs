@@ -720,6 +720,17 @@ mod tests {
             vec![(Algorithm::SkEd25519, signature, Some(up_uv), Some(42))]
         );
 
+        // No touch (`no-touch-required`): the signature is valid, and the
+        // handler sees user presence clear, so it can refuse.
+        let mut session = test_auth_session();
+        let mut handler = Recorder::default();
+        let (packet, signature) = sk_ed25519_signed_packet("alice", &keypair, 0, 0, 7);
+        session.process_packet(&mut handler, &packet).await.unwrap();
+        assert_eq!(
+            handler.calls,
+            vec![(Algorithm::SkEd25519, signature, Some(0), Some(7))]
+        );
+
         // The flags are signed: altered flags are rejected.
         let mut session = test_auth_session();
         let mut handler = Recorder::default();
